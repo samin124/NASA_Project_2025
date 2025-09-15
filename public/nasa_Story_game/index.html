@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AstroAware — NASA Mission Quiz</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #030614;
+      --panel: #10172a;
+      --accent: #58a6ff;
+      --muted: #a4b1ff;
+      --good: #4ee07a;
+      --bad: #ff6b6b;
+      --glow: 0 0 15px rgba(88,166,255,0.6);
+    }
+
+    * { box-sizing: border-box; }
+    html,body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: Inter, sans-serif;
+      background: radial-gradient(circle at top, #060b1d, #02040d);
+      color: #e7ecff;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      overflow: hidden; /* keep things tidy for full-screen effect */
+    }
+
+    header {
+      padding: 20px 24px;
+      background: rgba(10,20,50,0.9);
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      position: relative;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-family: Orbitron, sans-serif;
+      font-size: 28px;
+      color: var(--accent);
+      text-shadow: 0 0 8px rgba(88,166,255,0.7);
+    }
+    header p { display:none; }
+
+    /* small top-right control to open selector after start */
+    #openSelectorBtn {
+      position: absolute;
+      right: 18px;
+      top: 14px;
+      padding: 8px 12px;
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.06);
+      color: var(--muted);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #openSelectorBtn:hover{ box-shadow: var(--glow); color: white; }
+
+    main {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .card {
+      width: min(1200px, 95%);
+      background: rgba(16,23,42,0.85);
+      padding: 28px;
+      border-radius: 12px;
+      box-shadow: var(--glow);
+      color: #dbe5ff;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Story + quiz area */
+    .storyIntro { font-size: 18px; line-height:1.6; }
+    .question { font-weight: 700; font-size: 22px; margin-bottom: 8px; }
+    .options { display:flex; flex-direction:column; gap:12px; }
+    .opt { background: #8994b1; border: 1px solid rgba(255,255,255,0.1); padding:14px 16px; border-radius:10px; text-align:left; cursor:pointer; font-size:15px; transition:all .25s ease; }
+    .opt:hover{ transform:translateY(-4px); box-shadow:var(--glow); }
+    .opt.correct{ border-color:var(--good); background: rgba(78,224,122,0.12); box-shadow:0 0 12px var(--good); }
+    .opt.wrong{ border-color:var(--bad); background: rgba(255,107,107,0.12); box-shadow:0 0 12px var(--bad); }
+
+    .footer{ display:flex; align-items:center; gap:12px; margin-top:8px; }
+    .btn{ padding:12px 18px; background:#222f55; border:1px solid rgba(255,255,255,0.08); border-radius:10px; cursor:pointer; color:#fff; }
+    .btn:hover{ background:#304080; box-shadow:var(--glow); }
+    .progress{ flex:1; height:12px; background: rgba(255,255,255,0.06); border-radius:999px; overflow:hidden; }
+    .fill{ height:100%; width:0%; background: linear-gradient(90deg, var(--accent), var(--good)); transition: width .4s ease; }
+
+    .result{ text-align:center; padding:22px; border-radius:10px; background:rgba(16,23,42,0.85); font-size:17px; }
+
+    /* Full-screen mission selector overlay */
+    .selectorOverlay{
+      position: fixed; inset: 0; display:flex; align-items:center; justify-content:center; z-index: 10;
+      background: linear-gradient(180deg, rgba(2,6,16,0.95), rgba(2,4,8,0.95));
+      padding: 40px;
+    }
+    .selectorGrid{ width: min(1400px, 96%); display:grid; grid-template-columns: repeat(3, 1fr); gap:22px; }
+    .missionCard{ position:relative; border-radius:14px; overflow:hidden; cursor:pointer; min-height:360px; display:flex; align-items:end; box-shadow: 0 10px 40px rgba(0,0,0,0.6); transition: transform .28s ease, box-shadow .28s ease; border:1px solid rgba(255,255,255,0.04); }
+    .missionCard:hover{ transform: translateY(-10px); box-shadow: var(--glow); }
+    .missionCard .img{ position:absolute; inset:0; background-size:cover; background-position:center; filter: contrast(1.02) saturate(1.05) brightness(0.85); }
+    .missionCard .overlay{ position:relative; z-index:2; padding:18px; background: linear-gradient(180deg, rgba(10,14,30,0.15) 0%, rgba(2,4,8,0.7) 60%); width:100%; }
+    .missionTitle{ font-family: Orbitron, sans-serif; color: var(--accent); font-size:20px; margin:0 0 6px; text-shadow:0 0 8px rgba(88,166,255,0.6); }
+    .missionDesc{ color: #cbd8ff; font-size:14px; margin:0 0 6px; }
+    .selectNote{ color:var(--muted); font-size:13px; }
+
+    /* small screen tweaks */
+    @media(max-width:1000px){ .selectorGrid{ grid-template-columns: 1fr; } .missionCard{ min-height:240px; } }
+    @media(max-width:600px){ .card{ padding:16px; } .question{ font-size:18px; } .opt{ font-size:14px; padding:12px; } }
+
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AstroAware — Asteroid Mission Game</h1>
+    <button id="openSelectorBtn" title="Choose Mission">🛰️ Select Mission</button>
+  </header>
+
+  <!-- Full-screen mission selector (appears at load) -->
+  <div id="selectorOverlay" class="selectorOverlay" aria-hidden="false">
+    <div style="text-align:center; color:#dbe5ff; margin-bottom:18px; position:absolute; top:26px; left:50%; transform:translateX(-50%);">
+      <div style="font-size:22px; font-weight:700; color:var(--accent);">Choose a Mission</div>
+      <div style="color:var(--muted); margin-top:6px;">Click an image to begin the mission quiz</div>
+    </div>
+
+    <div class="selectorGrid" role="list">
+      <!-- Mission cards: replace image URLs with your preferred images if you want -->
+      <div class="missionCard" role="listitem" tabindex="0" data-id="apollo13" onclick="selectMission('apollo13')" onkeypress="if(event.key==='Enter')selectMission('apollo13')">
+        <div class="img" style="background-image:url('https://images.unsplash.com/photo-1454789548928-9efd52dc4031?auto=format&fit=crop&w=1600&q=80')"></div>
+        <div class="overlay">
+          <h3 class="missionTitle">Apollo 13</h3>
+          <p class="missionDesc">A story of crisis, ingenuity and safe return. Test your knowledge of the near‑disaster mission.</p>
+          <p class="selectNote">Click to start ›</p>
+        </div>
+      </div>
+
+      <div class="missionCard" role="listitem" tabindex="0" data-id="hubble" onclick="selectMission('hubble')" onkeypress="if(event.key==='Enter')selectMission('hubble')">
+        <div class="img" style="background-image:url('https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=1600&q=80')"></div>
+        <div class="overlay">
+          <h3 class="missionTitle">Hubble Telescope</h3>
+          <p class="missionDesc">From blurry beginnings to iconic images — how well do you know Hubble’s story?</p>
+          <p class="selectNote">Click to start ›</p>
+        </div>
+      </div>
+
+      <div class="missionCard" role="listitem" tabindex="0" data-id="perseverance" onclick="selectMission('perseverance')" onkeypress="if(event.key==='Enter')selectMission('perseverance')">
+        <div class="img" style="background-image:url('https://images-assets.nasa.gov/image/PIA23764/PIA23764~orig.jpg')"></div>
+        <div class="overlay">
+          <h3 class="missionTitle">Perseverance</h3>
+          <p class="missionDesc">Mars exploration in Jezero Crater: rovers, samples and new discoveries.</p>
+          <p class="selectNote">Click to start ›</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <div class="card" role="main">
+      <div id="storyIntro" class="storyIntro"></div>
+      <div class="question" id="question">—</div>
+      <div class="options" id="options"></div>
+
+      <div class="footer">
+        <div class="progress"><div class="fill" id="fill"></div></div>
+        <button class="btn" id="nextBtn" disabled>Next ▸</button>
+        <!-- New mission button removed as requested; use the top-right "Select Mission" control to change missions -->
+      </div>
+
+      <div id="ending" class="result" style="display:none"></div>
+    </div>
+  </main>
+
+  <script>
+    const STORIES = [
+      {
+        id: "apollo13",
+        name: "Apollo 13 Emergency",
+        intro: "In April 1970, NASA’s Apollo 13 mission suffered a life-threatening explosion en route to the Moon. Mission control and astronauts worked together under extreme pressure to bring the crew home safely.",
+        questions: [
+          {q:"What caused the Apollo 13 crisis?", opts:["Engine failure","Oxygen tank explosion","Navigation error"], correct:1},
+          {q:"Who were the three Apollo 13 astronauts?", opts:["Lovell, Swigert, Haise","Armstrong, Aldrin, Collins","Shepard, Glenn, Carpenter"], correct:0},
+          {q:"What phrase did Jack Swigert famously report?", opts:["Houston, we’ve had a problem","Mission accomplished","Abort mission immediately"], correct:0},
+          {q:"Which module served as a lifeboat?", opts:["Command Module","Lunar Module","Service Module"], correct:1},
+          {q:"What was the crew’s main challenge?", opts:["Lack of water","Oxygen and power shortage","Computer failure"], correct:1},
+          {q:"What improvised device saved the crew from CO₂ buildup?", opts:["Duct-taped filters","Extra oxygen tank","Spacewalk repair"], correct:0},
+          {q:"Which trajectory brought Apollo 13 safely back?", opts:["Direct abort","Free-return trajectory around the Moon","Orbit insertion"], correct:1},
+          {q:"How many days did Apollo 13 last?", opts:["3","6","10"], correct:1},
+          {q:"What was the mission’s final outcome?", opts:["Successful lunar landing","Crew returned safely without landing","Crew stranded"], correct:1},
+          {q:"What lesson did Apollo 13 highlight for NASA?", opts:["Need for luck","Importance of redundancy and crisis management","Better TV coverage"], correct:1}
+        ]
+      },
+      {
+        id: "hubble",
+        name: "Hubble Space Telescope",
+        intro: "Launched in 1990, the Hubble Space Telescope transformed astronomy with breathtaking images and vital data. Despite early flaws, astronauts repaired and upgraded it through multiple servicing missions.",
+        questions: [
+          {q:"What year was Hubble launched?", opts:["1985","1990","1995"], correct:1},
+          {q:"Which shuttle carried Hubble?", opts:["Challenger","Discovery","Atlantis"], correct:1},
+          {q:"What flaw was discovered after launch?", opts:["Solar panel issue","Mirror defect","Communication failure"], correct:1},
+          {q:"How was the flaw fixed?", opts:["Software update","Servicing mission with corrective optics","Complete replacement"], correct:1},
+          {q:"Which astronauts serviced Hubble?", opts:["Apollo 11 crew","Shuttle crews","Soyuz cosmonauts"], correct:1},
+          {q:"What kind of orbit does Hubble have?", opts:["Low Earth orbit","Geostationary orbit","Lunar orbit"], correct:0},
+          {q:"Which discoveries is Hubble famous for?", opts:["Age of the Universe, dark energy evidence, exoplanets","Mining asteroids","Mars colony"], correct:0},
+          {q:"What telescope succeeded Hubble in 2021?", opts:["Spitzer","James Webb","Kepler"], correct:1},
+          {q:"How many servicing missions did Hubble receive?", opts:["3","5","7"], correct:1},
+          {q:"Why is Hubble still valuable?", opts:["It studies only Mars","It provides high-resolution visible/UV images beyond atmosphere","It broadcasts TV"], correct:1}
+        ]
+      },
+      {
+        id: "perseverance",
+        name: "Mars Perseverance Rover",
+        intro: "NASA’s Perseverance rover landed in Jezero Crater on Mars in February 2021. Its mission: search for signs of ancient life, collect samples, and test new technologies for future human exploration.",
+        questions: [
+          {q:"When did Perseverance land on Mars?", opts:["2018","2021","2023"], correct:1},
+          {q:"Which crater is its landing site?", opts:["Gale","Jezero","Endeavour"], correct:1},
+          {q:"What helicopter accompanied Perseverance?", opts:["Ingenuity","Spirit","Sojourner"], correct:0},
+          {q:"What is Perseverance’s main science goal?", opts:["Find water on Mars","Search for past microbial life and collect samples","Prepare for Moon landing"], correct:1},
+          {q:"Which instrument analyzes rocks for biosignatures?", opts:["MOXIE","SHERLOC","RAD"], correct:1},
+          {q:"What did MOXIE demonstrate?", opts:["Growing plants","Producing oxygen from Martian air","Generating electricity"], correct:1},
+          {q:"Which country collaborates on the Mars Sample Return?", opts:["Russia","ESA (Europe)","China"], correct:1},
+          {q:"How did Perseverance land safely?", opts:["Skycrane descent system","Parachute only","Rocket landing pad"], correct:0},
+          {q:"How long is Perseverance’s primary mission planned?", opts:["1 year","2 years (about 1 Martian year)","10 years"], correct:1},
+          {q:"Why is Perseverance important for future human missions?", opts:["It will carry astronauts","It demonstrates tech for resource use and sample caching","It builds houses"], correct:1}
+        ]
+      }
+    ];
+
+    let activeStory=null, qIndex=0, score=0;
+    const totalPerStory = 10; // keep consistent with STORIES
+
+    const storyIntroEl=document.getElementById("storyIntro");
+    const questionEl=document.getElementById("question");
+    const optionsEl=document.getElementById("options");
+    const fillEl=document.getElementById("fill");
+    const nextBtn=document.getElementById("nextBtn");
+    const endingEl=document.getElementById("ending");
+    const selectorOverlay = document.getElementById('selectorOverlay');
+    const openSelectorBtn = document.getElementById('openSelectorBtn');
+
+    function showSelector(show=true){
+      selectorOverlay.style.display = show ? 'flex' : 'none';
+      selectorOverlay.setAttribute('aria-hidden', show ? 'false' : 'true');
+      if(show) window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    function selectMission(id){
+      const s = STORIES.find(x=>x.id===id);
+      if(!s) return;
+      activeStory = s;
+      qIndex = 0; score = 0;
+      endingEl.style.display = 'none';
+      storyIntroEl.textContent = activeStory.intro;
+      showSelector(false);
+      renderQuestion();
+    }
+
+    // Render a question (or finish)
+    function renderQuestion(){
+      if(!activeStory){
+        // fallback: choose first story
+        activeStory = STORIES[0];
+        storyIntroEl.textContent = activeStory.intro;
+      }
+      if(qIndex >= totalPerStory){ finish(); return; }
+      const q = activeStory.questions[qIndex];
+      questionEl.textContent = `${qIndex+1}. ${q.q}`;
+      optionsEl.innerHTML = '';
+      q.opts.forEach((opt,i)=>{
+        const b = document.createElement('button');
+        b.className = 'opt';
+        b.textContent = opt;
+        b.onclick = ()=> handleAnswer(i,b,q.correct);
+        b.disabled = false;
+        optionsEl.appendChild(b);
+      });
+      fillEl.style.width = `${Math.round((qIndex/totalPerStory)*100)}%`;
+      nextBtn.disabled = true;
+    }
+
+    function handleAnswer(i, btn, correctIndex){
+      Array.from(optionsEl.children).forEach(x=>x.disabled = true);
+      if(i === correctIndex){ btn.classList.add('correct'); score++; }
+      else btn.classList.add('wrong');
+      nextBtn.disabled = false;
+    }
+
+    function finish(){
+      questionEl.textContent = 'Mission Complete';
+      optionsEl.innerHTML = '';
+      endingEl.style.display = 'block';
+      const result = score === totalPerStory ? 'Perfect! Mission accomplished flawlessly.' :
+                     score >= 7 ? 'Strong result — mission succeeded with minor issues.' :
+                     'Mission at risk — more preparation needed.';
+      endingEl.innerHTML = `<h3 style="margin:0 0 8px">${activeStory.name}</h3><p style="margin:0 0 10px">${result}</p><p style="margin:0">Final Score: ${score} / ${totalPerStory}</p>`;
+      fillEl.style.width = '100%';
+      nextBtn.disabled = true;
+    }
+
+    // UI wiring
+    nextBtn.addEventListener('click', ()=>{ qIndex++; renderQuestion(); });
+    openSelectorBtn.addEventListener('click', ()=> showSelector(true));
+
+    // Start with selector visible (user chooses mission)
+    showSelector(true);
+
+    // Accessibility: allow Esc to open selector at any time
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Escape') showSelector(true);
+    });
+
+  </script>
+</body>
+</html>

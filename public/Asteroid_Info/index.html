@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AstroAware - Asteroid Data</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #0a0c1f;
+    --panel-bg: rgba(10, 16, 38, 0.9);
+    --border: #ffffff22;
+    --accent: #1fb6ff;
+    --text: #e0e7ff;
+    --muted: #94a3b8;
+    --success: #34d399;
+    --warning: #facc15;
+    --critical: #f87171;
+    --card-bg: rgba(12,17,32,0.95);
+    --card-shadow: 0 20px 40px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(255,255,255,0.05);
+  }
+
+  * { box-sizing: border-box; font-family: 'Roboto', sans-serif; }
+  body { margin:0; padding:0; background: var(--bg); color: var(--text); overflow:hidden; height:100vh; display:flex; flex-direction:column; }
+
+  header {
+    padding: 20px 30px;
+    text-align: center;
+    background: linear-gradient(90deg, #0a0c1f, #141b3a);
+    box-shadow: 0 4px 15px #0008;
+    flex-shrink:0;
+  }
+  header h1 {
+    margin:0; font-family: 'Orbitron', sans-serif;
+    font-size: 2rem; color: #7dd3fc; letter-spacing: 1px;
+    text-shadow: 0 0 10px rgba(125,211,252,0.5);
+  }
+  header p {
+    margin-top:4px; font-size: 0.9rem; color: var(--muted);
+  }
+
+  main {
+    flex:1;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    overflow:auto;
+  }
+
+  #ui {
+    width: 100%;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px 25px;
+    box-shadow: 0 20px 50px #000c, inset 0 0 0 1px #ffffff0a;
+    display: flex;
+    flex-direction: column;
+    flex:1;
+    min-height: 0; /* for proper scrolling of inner content */
+  }
+
+  #ui h2 {
+    margin:0 0 15px 0; font-size:1.5rem; color:#cfe9ff; text-align:center;
+    font-weight:700; letter-spacing:.5px;
+    text-shadow: 0 0 8px rgba(147,197,253,0.4);
+  }
+
+  button, input, select {
+    margin:6px 4px; color:#e8f2ff; background:#0b122d; border:1px solid #203059; border-radius:12px;
+    padding:8px 14px; outline:none; transition: all .2s ease;
+    box-shadow: inset 0 0 0 1px #ffffff10, 0 4px 12px #0006;
+    font-size: 0.95rem;
+  }
+  button:hover, select:hover, input:hover { border-color:#2b4a88; box-shadow:0 6px 18px #0009, 0 0 0 2px #1b2a50 inset; }
+  button.primary { background: linear-gradient(180deg, #1fb6ff, #2563eb); border-color:#60a5fa; color:#fff; }
+  button.primary:hover { filter:brightness(1.05); }
+
+  #controls {
+    display: flex; flex-wrap: wrap; align-items:center; justify-content: flex-start; gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  #controls label { font-size: 0.9rem; color: var(--muted); margin-left:6px; }
+  #controls input[type="number"] { width: 100px; }
+
+  #sentry-list {
+    max-height: 220px; overflow:auto; margin-top:12px; border:1px solid #203059; border-radius:12px; padding:10px;
+    background: rgba(255,255,255,0.03);
+  }
+  #sentry-list div {
+    padding:10px 14px; border-radius:10px; cursor:pointer;
+    border:1px solid transparent; margin-bottom:5px;
+    transition: all 0.2s ease;
+  }
+  #sentry-list div:hover { background:#0c1433; border-color:#223768; }
+
+  #notice { margin-top:14px; font-size:0.9rem; color:#9ad4ff; text-align:center; }
+
+  /* Modern NASA-inspired Info Card */
+  #infoCard {
+    margin-top: 20px;
+    background: var(--card-bg);
+    border-radius: 28px;
+    padding: 28px 32px;
+    box-shadow: var(--card-shadow);
+    font-size: 15px;
+    line-height: 1.6;
+    color: #eaf2ff;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    backdrop-filter: blur(5px);
+    overflow:auto;
+    flex:1; /* expand to fill remaining height */
+    min-height: 200px;
+  }
+
+  #infoCard h3 {
+    text-align: center; color: #7dd3fc; font-size: 1.6rem; font-weight:700; margin-bottom:18px;
+    text-shadow: 0 0 12px rgba(125,211,252,0.5);
+  }
+
+  .info-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap:14px;
+  }
+
+  .attr-box {
+    display:flex; flex-direction:column; align-items:center; padding:14px; border-radius:16px;
+    background: rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 4px 14px rgba(0,0,0,0.5);
+    transition: all 0.25s ease;
+    text-align:center;
+  }
+  .attr-box:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.15), 0 6px 18px rgba(0,0,0,0.6); }
+
+  .attr-label { font-size:12px; text-transform:uppercase; letter-spacing:1px; color:#94b3fd; margin-bottom:6px; }
+  .attr-value { padding:8px 12px; border-radius:10px; font-weight:600; min-width:40px; }
+
+  .attr-value.safe { color: var(--success); }
+  .attr-value.warning { color: var(--warning); }
+  .attr-value.critical { color: var(--critical); }
+
+  .legend-bar {
+    height:12px; width:100%; border-radius:8px; margin-top:10px;
+    background: linear-gradient(90deg,#0b1026 0%,#132a4f 20%,#1e6091 40%,#2a9d8f 60%,#fca311 80%,#ff3366 100%);
+    box-shadow: inset 0 0 0 1px #ffffff20, 0 2px 6px #000a;
+  }
+
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AstroAware : Asteroid Data </h1>
+</header>
+
+<main>
+  <div id="ui">
+    <h2>Sentry VI Control Panel</h2>
+
+    <div id="controls">
+      <button id="loadBtn">Load Sentry VI List</button>
+      <select id="viSelect"></select>
+      <input type="text" id="searchInput" placeholder="Search asteroid name..."/>
+      <button id="searchBtn">Search</button>
+      <label>Samples <input id="samples" type="number" value="3000" min="100" max="50000"></label>
+      <button id="renderBtn" class="primary">Render Corridor</button>
+    </div>
+
+    <small id="notice"></small>
+    <div id="sentry-list"></div>
+
+ 
+
+    <div id="infoCard" style="display:none"></div>
+  </div>
+</main>
+
+<script>
+const loadBtn = document.getElementById('loadBtn');
+const viSelect = document.getElementById('viSelect');
+const renderBtn = document.getElementById('renderBtn');
+const notice = document.getElementById('notice');
+const sentryListDiv = document.getElementById('sentry-list');
+const infoCard = document.getElementById('infoCard');
+
+loadBtn.onclick = async () => {
+  notice.textContent = 'Fetching Sentry VI list...';
+  try {
+    const r = await fetch('http://localhost:3000/api/sentry');
+    if(!r.ok) throw new Error('Network error');
+    const json = await r.json();
+
+    let rows=[];
+    if(Array.isArray(json.data)) rows=json.data;
+    else if(Array.isArray(json.fields) && Array.isArray(json.data)){
+      const f=json.fields;
+      rows=json.data.map(arr=>{const obj={}; f.forEach((fld,i)=>obj[fld]=arr[i]); return obj;});
+    } else if(Array.isArray(json.table) && json.table.length) rows=json.table;
+    else throw new Error('Unexpected API response shape');
+
+    viSelect.innerHTML=''; sentryListDiv.innerHTML='';
+    rows.forEach((rObj,idx)=>{
+      const id=rObj['des']||rObj['fullname']||rObj.id||('vi'+idx);
+      const txt=`${id} | dia: ${rObj.diameter||'-'} km | n_imp: ${rObj.n_imp||0} | PSmax: ${rObj.ps_max??'-'}`;
+      const opt=document.createElement('option'); opt.value=idx; opt.textContent=txt; opt.dataset.obj=JSON.stringify(rObj);
+      viSelect.appendChild(opt);
+
+      const div=document.createElement('div'); div.textContent=txt; div.title="Click to select";
+      div.onclick=()=>{ viSelect.selectedIndex = idx; viSelect.dispatchEvent(new Event('change')); };
+      sentryListDiv.appendChild(div);
+    });
+
+    notice.textContent=`Loaded ${rows.length} VIs. Select one to preview info.`;
+    window.__sentry_rows = rows;
+  } catch(err){ console.error(err); notice.textContent='Failed to load Sentry: '+err.message; }
+};
+
+function showInfoCard(obj){
+  infoCard.style.display='block';
+  infoCard.innerHTML=`
+    <h3>${obj.des || obj.fullname || 'Unknown Object'}</h3>
+    <div class="info-grid">
+      <div class="attr-box">
+        <div class="attr-label">Year Range</div>
+        <div class="attr-value">${obj.range || '-'}</div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-label">Potential Impacts</div>
+        <div class="attr-value warning">${obj.n_imp || '-'}</div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-label">Impact Probability</div>
+        <div class="attr-value critical">${obj.ip || '-'}</div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-label">Vinfinity (km/s)</div>
+        <div class="attr-value">${obj.v_inf || '-'}</div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-label">H (mag)</div>
+        <div class="attr-value">${obj.h || '-'}</div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-label">Estimated Diameter (km)</div>
+        <div class="attr-value">${obj.diameter || '-'}</div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-label">Palermo Scale (cum.)</div>
+        <div class="attr-value">${obj.ps_cum || '-'}</div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-label">Palermo Scale (max.)</div>
+        <div class="attr-value">${obj.ps_max || '-'}</div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-label">Torino Scale (max.)</div>
+        <div class="attr-value">${obj.ts_max || '-'}</div>
+      </div>
+    </div>
+  `;
+}
+
+viSelect.addEventListener('change', ()=>{
+  if(!window.__sentry_rows) return;
+  const obj = window.__sentry_rows[viSelect.selectedIndex];
+  if (obj) showInfoCard(obj);
+});
+
+document.getElementById('searchBtn').onclick = () => {
+  if(!window.__sentry_rows){ notice.textContent = 'Load the VI list first'; return; }
+  const query = document.getElementById('searchInput').value.trim().toLowerCase();
+  if(!query){ notice.textContent = 'Enter an asteroid name to search'; return; }
+  const match = window.__sentry_rows.find(obj =>
+    (obj.des && obj.des.toLowerCase().includes(query)) ||
+    (obj.fullname && obj.fullname.toLowerCase().includes(query))
+  );
+  if(match){ showInfoCard(match); notice.textContent = `Found asteroid: ${match.des || match.fullname}`; }
+  else { notice.textContent = 'Asteroid not found'; infoCard.style.display='none'; }
+};
+
+document.getElementById('searchInput').addEventListener('keydown', (e)=>{
+  if(e.key==='Enter') document.getElementById('searchBtn').click();
+});
+
+renderBtn.onclick=()=>{
+  if(!window.__sentry_rows){ notice.textContent='Load the VI list first'; return; }
+  const idx=viSelect.selectedIndex;
+  if(idx<0){ notice.textContent='Pick a VI first'; return; }
+  const obj=window.__sentry_rows[idx];
+  showInfoCard(obj);
+  notice.textContent=`Simulated rendering of ${document.getElementById('samples').value||3000} samples for VI ${obj.des||obj.fullname}.`;
+};
+</script>
+
+</body>
+</html>

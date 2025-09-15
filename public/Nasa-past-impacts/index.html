@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AstroAware - See the Previous Falls</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- PapaParse -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Orbitron', Arial, sans-serif;
+      background: radial-gradient(ellipse at bottom, #0d1b2a, #000000);
+      color: #fff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: rgba(0,0,0,0.8);
+      text-align: center;
+      padding: 15px;
+      font-size: 1.5rem;
+      font-weight: bold;
+      letter-spacing: 2px;
+      border-bottom: 1px solid rgba(255,255,255,0.2);
+      color: #00d9ff;
+      text-shadow: 0 0 10px #00d9ff;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 20px;
+      overflow-y: auto;
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(10px);
+    }
+
+    .card {
+      background: rgba(0,0,0,0.7);
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(0,217,255,0.3);
+      transition: transform 0.2s ease;
+    }
+    .card:hover {
+      transform: scale(1.02);
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 300px !important;
+    }
+
+    #facts, #hoverInfo {
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    /* Marker styles */
+    .leaflet-interactive {
+      transition: r 0.3s ease, fill 0.3s ease, stroke 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+<header>🚀 AstroAware – Impact History</header>
+<main>
+  <div id="map"></div>
+  <div class="sidebar">
+    <div class="card">
+      <h2>Meteorite Falls per Decade</h2>
+      <canvas id="chart"></canvas>
+    </div>
+    <div class="card" id="facts"></div>
+    <div class="card" id="hoverInfo"><h2>Hover Info</h2><p>Hover over a red dot on the map to see details here.</p></div>
+  </div>
+</main>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+  // Initialize map
+  let map = L.map('map').setView([20,0], 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors'
+  }).addTo(map);
+
+  // Load CSV
+  Papa.parse('Meteorite-Landings.csv', {
+    download: true,
+    header: true,
+    complete: function(results) {
+      processMeteorites(results.data);
+    }
+  });
+
+  // Parsers
+  function parseMass(massStr) {
+    if (!massStr) return 0;
+    const match = massStr.match(/\[(\d+)/);
+    return match ? parseFloat(match[1]) : 0;
+  }
+
+  function parseYear(yearStr) {
+    if (!yearStr) return null;
+    const match = yearStr.match(/\{(\d{4})\}/);
+    return match ? parseInt(match[1]) : null;
+  }
+
+  function parseCoordinates(coordStr) {
+    if (!coordStr) return null;
+    const match = coordStr.match(/\{([\d\.-]+),\s*([\d\.-]+)\}/);
+    return match ? [parseFloat(match[1]), parseFloat(match[2])] : null;
+  }
+
+  // Main data handling
+  function processMeteorites(data) {
+    let decadeCount = {};
+    let heaviest = {name: "", mass: 0};
+    let earliest = {name: "", year: 9999};
+
+    data.forEach(m => {
+      const coords = parseCoordinates(m.Coordinates);
+      const mass = parseMass(m.Mass);
+      const year = parseYear(m.Year);
+
+      if (coords) {
+        // Add marker
+        const marker = L.circleMarker(coords, {
+          radius: 6, // bigger for easier hover
+          fillColor: "#ff4444",
+          color: "#ff0000",
+          weight: 1,
+          opacity: 1,
+          fillOpacity: 0.8
+        }).addTo(map);
+
+        // Hover effects
+        marker.on("mouseover", function() {
+          this.setStyle({radius: 10, fillColor: "#ff8888", color: "#fff"});
+          document.getElementById("hoverInfo").innerHTML = `
+            <h2>${m.Name}</h2>
+            🌑 Mass: <b>${mass} g</b><br>
+            📅 Year: <b>${year || "Unknown"}</b><br>
+            🛰️ Class: <b>${m.Classification}</b><br>
+            ☄️ Type: <b>${m.Fall}</b>
+          `;
+        });
+        marker.on("mouseout", function() {
+          this.setStyle({radius: 6, fillColor: "#ff4444", color: "#ff0000"});
+        });
+
+        // Stats
+        if (mass > heaviest.mass) heaviest = {name: m.Name, mass};
+        if (year && year < earliest.year) earliest = {name: m.Name, year};
+
+        // Decade count
+        if (year) {
+          const decade = Math.floor(year / 10) * 10;
+          decadeCount[decade] = (decadeCount[decade] || 0) + 1;
+        }
+      }
+    });
+
+    // Chart
+    const decades = Object.keys(decadeCount).sort((a,b)=>a-b);
+    const counts = decades.map(d => decadeCount[d]);
+
+    new Chart(document.getElementById("chart"), {
+      type: 'bar',
+      data: {
+        labels: decades,
+        datasets: [{
+          label:'Meteorites per Decade',
+          data: counts,
+          backgroundColor:'rgba(0,217,255,0.6)'
+        }]
+      },
+      options: {
+        plugins: { legend: {display:false} },
+        scales: {
+          x: {title: {display:true, text:'Decade', color:'#00d9ff'}},
+          y: {title: {display:true, text:'Number of Meteorites', color:'#00d9ff'}}
+        }
+      }
+    });
+
+    // Facts
+    document.getElementById("facts").innerHTML = `
+      <h2>Quick Facts</h2>
+      🌑 Heaviest meteorite: <b>${heaviest.name}</b> (${heaviest.mass} g)<br>
+      ⏳ Earliest recorded fall: <b>${earliest.name}</b> (Year ${earliest.year})
+    `;
+  }
+</script>
+</body>
+</html>

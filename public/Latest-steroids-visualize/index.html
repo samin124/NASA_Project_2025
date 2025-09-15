@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AstroAware Data Visualization</title>
+
+  <!-- Chart.js and the Date Adapter Script -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-moment@1.0.0/dist/chartjs-adapter-moment.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #0b0e2e; /* Deep space navy */
+      color: #e6f1ff;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2.5em;
+      margin-bottom: 20px;
+      color: #ffffff;
+      text-shadow: 0 0 8px #4fc3f7, 0 0 12px #2196f3; /* NASA glow */
+    }
+
+    h2 {
+      color: #cfd8dc;
+      text-align: center;
+      margin-bottom: 15px;
+      font-weight: 500;
+    }
+
+    .chart-container {
+      width: 100%;
+      max-width: 1700px;
+      margin-bottom: 50px;
+      padding: 20px;
+      background: rgba(13, 17, 43, 0.8);
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(0, 150, 255, 0.15);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      display: none;
+    }
+
+    .chart-container:hover {
+      transform: scale(1.01);
+      box-shadow: 0 0 25px rgba(0, 200, 255, 0.3);
+    }
+
+    canvas {
+      border-radius: 8px;
+      background: #101433;
+      padding: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🚀 AstroAware - Asteroid Insights</h1>
+
+  <!-- Chart Containers -->
+  <div class="chart-container">
+    <h2>How Fast the Asteroids Are Moving</h2>
+    <canvas id="velocityComparisonChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>How Big the Asteroids Are (Smallest to Largest)</h2>
+    <canvas id="diameterComparisonChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>Do Bigger Asteroids Move Faster?</h2>
+    <canvas id="velocityDiameterChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>How Close the Asteroids Come vs. Their Speed</h2>
+    <canvas id="missDistanceVelocityChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>Average Speed and Distance of Small, Medium, and Large Asteroids</h2>
+    <canvas id="sizeCategoryChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>How Often Different Distances Happen</h2>
+    <canvas id="missDistanceHistogramChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>The 5 Biggest Asteroids</h2>
+    <canvas id="topLargestChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>The 5 Fastest Asteroids</h2>
+    <canvas id="topVelocityChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>Comparing the Smallest and the Biggest Asteroid</h2>
+    <canvas id="sizeComparisonChart"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>Asteroid Size Compared to How Close They Pass Earth</h2>
+    <canvas id="impactPotentialChart"></canvas>
+  </div>
+
+  <script>
+    async function loadAsteroidData() {
+      const response = await fetch('/api/asteroids');
+      const asteroids = await response.json();
+
+      console.log(asteroids);
+
+      if (!asteroids || asteroids.length === 0) {
+        console.error("No data found");
+        return;
+      }
+
+      document.querySelectorAll('.chart-container').forEach(container => {
+        container.style.display = 'block';
+      });
+
+      const names = asteroids.map(a => a.name);
+      const velocities = asteroids.map(a => a.velocity_km_s);
+      const diametersMin = asteroids.map(a => a.diameter_min_m);
+      const diametersMax = asteroids.map(a => a.diameter_max_m);
+      const missDistances = asteroids.map(a => a.miss_distance_km);
+
+      const chartOptions = {
+        animation: {
+          duration: 500,
+          easing: 'linear'
+        },
+        hover: {
+          animationDuration: 300
+        },
+        plugins: {
+          legend: {
+            labels: {
+              color: "#e6f1ff"
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: "#90caf9" },
+            grid: { color: "rgba(144,202,249,0.1)" }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: "#90caf9" },
+            grid: { color: "rgba(144,202,249,0.1)" }
+          }
+        }
+      };
+
+      // === All your chart definitions remain unchanged ===
+      // 1. Velocity Comparison
+      const velocityComparisonCtx = document.getElementById('velocityComparisonChart').getContext('2d');
+      new Chart(velocityComparisonCtx, {
+        type: 'bar',
+        data: {
+          labels: names,
+          datasets: [{
+            label: 'Velocity (km/s)',
+            data: velocities,
+            backgroundColor: 'rgba(255, 87, 34, 0.8)',
+            borderColor: 'rgba(255, 87, 34, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: chartOptions
+      });
+
+      // 2. Diameter Comparison
+      const diameterComparisonCtx = document.getElementById('diameterComparisonChart').getContext('2d');
+      new Chart(diameterComparisonCtx, {
+        type: 'bar',
+        data: {
+          labels: names,
+          datasets: [
+            {
+              label: 'Min Diameter (m)',
+              data: diametersMin,
+              backgroundColor: 'rgba(0, 188, 212, 0.8)',
+              borderColor: 'rgba(0, 188, 212, 1)',
+              borderWidth: 1
+            },
+            {
+              label: 'Max Diameter (m)',
+              data: diametersMax,
+              backgroundColor: 'rgba(76, 175, 80, 0.8)',
+              borderColor: 'rgba(76, 175, 80, 1)',
+              borderWidth: 1
+            }
+          ]
+        },
+        options: chartOptions
+      });
+
+      // 3. Velocity vs Diameter
+      const velocityDiameterCtx = document.getElementById('velocityDiameterChart').getContext('2d');
+      new Chart(velocityDiameterCtx, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: 'Velocity vs Diameter',
+            data: diametersMin.map((d, i) => ({ x: d, y: velocities[i] })),
+            backgroundColor: 'rgba(255, 193, 7, 0.8)',
+            borderColor: 'rgba(255, 193, 7, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          ...chartOptions,
+          scales: {
+            x: { title: { display: true, text: 'Diameter (m)', color: "#fff" }},
+            y: { title: { display: true, text: 'Velocity (km/s)', color: "#fff" }}
+          }
+        }
+      });
+
+      // 4. Miss Distance vs Velocity
+      const missDistanceVelocityCtx = document.getElementById('missDistanceVelocityChart').getContext('2d');
+      new Chart(missDistanceVelocityCtx, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: 'Miss Distance vs Velocity',
+            data: velocities.map((v, i) => ({ x: missDistances[i], y: v })),
+            backgroundColor: 'rgba(156, 39, 176, 0.8)',
+            borderColor: 'rgba(156, 39, 176, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          ...chartOptions,
+          scales: {
+            x: { title: { display: true, text: 'Miss Distance (km)', color: "#fff" }},
+            y: { title: { display: true, text: 'Velocity (km/s)', color: "#fff" }}
+          }
+        }
+      });
+
+      // 5. Size Categories
+      const small = asteroids.filter(a => a.diameter_min_m < 500);
+      const medium = asteroids.filter(a => a.diameter_min_m >= 500 && a.diameter_min_m < 1000);
+      const large = asteroids.filter(a => a.diameter_min_m >= 1000);
+
+      const avg = (arr, key) => arr.reduce((s, a) => s + a[key], 0) / (arr.length || 1);
+      const sizeCategoryCtx = document.getElementById('sizeCategoryChart').getContext('2d');
+      new Chart(sizeCategoryCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Small', 'Medium', 'Large'],
+          datasets: [
+            {
+              label: 'Average Velocity (km/s)',
+              data: [avg(small, "velocity_km_s"), avg(medium, "velocity_km_s"), avg(large, "velocity_km_s")],
+              backgroundColor: 'rgba(0, 150, 136, 0.8)',
+              borderColor: 'rgba(0, 150, 136, 1)',
+              borderWidth: 1
+            },
+            {
+              label: 'Average Miss Distance (km)',
+              data: [avg(small, "miss_distance_km"), avg(medium, "miss_distance_km"), avg(large, "miss_distance_km")],
+              backgroundColor: 'rgba(255, 87, 34, 0.8)',
+              borderColor: 'rgba(255, 87, 34, 1)',
+              borderWidth: 1
+            }
+          ]
+        },
+        options: chartOptions
+      });
+
+      // 6. Histogram of Miss Distances
+      const missDistanceHistogramCtx = document.getElementById('missDistanceHistogramChart').getContext('2d');
+      new Chart(missDistanceHistogramCtx, {
+        type: 'bar',
+        data: {
+          labels: names, // Show asteroid names on X-axis
+          datasets: [{
+            label: 'Miss Distance (km)',
+            data: missDistances, // Keep the distance values as heights
+            backgroundColor: 'rgba(233, 30, 99, 0.8)',
+            borderColor: 'rgba(233, 30, 99, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          ...chartOptions,
+          scales: {
+            x: {
+              ticks: {
+                color: "#90caf9",
+                maxRotation: 90,  // tilt labels if too many
+                minRotation: 45
+              },
+              title: {
+                display: true,
+                text: "Asteroids (by name)",
+                color: "#fff"
+              }
+            },
+            y: {
+              title: {
+                display: true,
+                text: "Miss Distance (km)",
+                color: "#fff"
+              }
+            }
+          }
+        }
+      });
+
+      // 7. Top Largest
+      const topLargest = [...asteroids].sort((a, b) => b.diameter_max_m - a.diameter_max_m).slice(0, 5);
+      const topLargestCtx = document.getElementById('topLargestChart').getContext('2d');
+      new Chart(topLargestCtx, {
+        type: 'bar',
+        data: {
+          labels: topLargest.map(a => a.name),
+          datasets: [{
+            label: 'Max Diameter (m)',
+            data: topLargest.map(a => a.diameter_max_m),
+            backgroundColor: 'rgba(33, 150, 243, 0.8)',
+            borderColor: 'rgba(33, 150, 243, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: chartOptions
+      });
+
+      // 8. Top Velocity
+      const topVelocity = [...asteroids].sort((a, b) => b.velocity_km_s - a.velocity_km_s).slice(0, 5);
+      const topVelocityCtx = document.getElementById('topVelocityChart').getContext('2d');
+      new Chart(topVelocityCtx, {
+        type: 'bar',
+        data: {
+          labels: topVelocity.map(a => a.name),
+          datasets: [{
+            label: 'Velocity (km/s)',
+            data: topVelocity.map(a => a.velocity_km_s),
+            backgroundColor: 'rgba(255, 64, 129, 0.8)',
+            borderColor: 'rgba(255, 64, 129, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: chartOptions
+      });
+
+      // 9. Smallest vs Largest
+      const smallest = [...asteroids].sort((a, b) => a.diameter_min_m - b.diameter_min_m)[0];
+      const largest = [...asteroids].sort((a, b) => b.diameter_max_m - a.diameter_max_m)[0];
+      const sizeComparisonCtx = document.getElementById('sizeComparisonChart').getContext('2d');
+      new Chart(sizeComparisonCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Smallest Asteroid', 'Largest Asteroid'],
+          datasets: [
+            {
+              label: 'Diameter (m)',
+              data: [smallest.diameter_min_m, largest.diameter_max_m],
+              backgroundColor: 'rgba(33, 150, 243, 0.8)',
+              borderColor: 'rgba(33, 150, 243, 1)',
+              borderWidth: 1
+            },
+            {
+              label: 'Velocity (km/s)',
+              data: [smallest.velocity_km_s, largest.velocity_km_s],
+              backgroundColor: 'rgba(255, 64, 129, 0.8)',
+              borderColor: 'rgba(255, 64, 129, 1)',
+              borderWidth: 1
+            },
+            {
+              label: 'Miss Distance (km)',
+              data: [smallest.miss_distance_km, largest.miss_distance_km],
+              backgroundColor: 'rgba(0, 188, 212, 0.8)',
+              borderColor: 'rgba(0, 188, 212, 1)',
+              borderWidth: 1
+            }
+          ]
+        },
+        options: chartOptions
+      });
+
+      // 10. Impact Potential
+      const impactPotentialCtx = document.getElementById('impactPotentialChart').getContext('2d');
+      new Chart(impactPotentialCtx, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: 'Size vs Impact Potential',
+            data: diametersMin.map((d, i) => ({ x: d, y: missDistances[i] })),
+            backgroundColor: 'rgba(255, 152, 0, 0.8)',
+            borderColor: 'rgba(255, 152, 0, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          ...chartOptions,
+          scales: {
+            x: { title: { display: true, text: 'Diameter (m)', color: "#fff" }},
+            y: { title: { display: true, text: 'Miss Distance (km)', color: "#fff" }}
+          }
+        }
+      });
+    }
+
+    // Automatically load asteroid data when page loads
+    window.onload = loadAsteroidData;
+  </script>
+</body>
+</html>

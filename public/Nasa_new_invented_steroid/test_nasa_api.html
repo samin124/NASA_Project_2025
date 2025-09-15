@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Asteroid JSON Viewer</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #f4f4f4; }
+    pre {
+      background: #222;
+      color: #0f0;
+      padding: 15px;
+      border-radius: 10px;
+      overflow-x: auto;
+      max-height: 600px;
+    }
+  </style>
+</head>
+<body>
+  <h2>🚀 NASA Asteroid Data (JSON View)</h2>
+  <button onclick="loadAsteroids()">Fetch Asteroids</button>
+  <pre id="json-data">Click the button to load...</pre>
+
+  <script>
+    const NASA_API_KEY = "XMu8tUgR4mdsrFjOtAdpjxbbgOSBCvb1SwoMokeH"; // put your API key here
+    const url = `https://api.nasa.gov/neo/rest/v1/feed?start_date=2025-08-25&end_date=2025-08-31&api_key=${NASA_API_KEY}`;
+
+    async function loadAsteroids() {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        // শুধু প্রথম asteroid টা দেখাচ্ছি
+        const date = Object.keys(data.near_earth_objects)[0];
+        const asteroid = data.near_earth_objects[date][0];
+
+        // JSON format এ সুন্দর করে দেখাও
+        document.getElementById("json-data").textContent = JSON.stringify(asteroid, null, 2);
+
+      } catch (err) {
+        document.getElementById("json-data").textContent = "Error fetching data: " + err;
+        console.error(err);
+      }
+    }
+  </script>
+</body>
+</html>

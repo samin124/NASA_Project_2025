@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AstroAware — Quiz</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            nasa: {
+              deep: "#0b3d91",
+              red: "#fc3d21",
+              glow: "#00d9ff",
+              dark: "#010915"
+            }
+          },
+          boxShadow: {
+            neon: "0 0 20px rgba(0,217,255,0.6)",
+            badge: "0 0 30px rgba(252,61,33,0.5)"
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    h1{
+      font-family: 'Orbitron', sans-serif;
+    }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 30%, #0b3d91 0%, #010915 80%);
+      color: #f5f8ff;
+      overflow: hidden;
+    }
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.7);
+      backdrop-filter: blur(10px) saturate(1.2);
+    }
+    .btn {
+      padding: 0.8rem 1.2rem;
+      border-radius: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 0 20px rgba(0,217,255,0.6);
+    }
+    .opt {
+      padding: 1rem;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      cursor: pointer;
+      transition: 0.2s;
+      font-size: 1.1rem;
+    }
+    .opt:hover {
+      background: rgba(0,217,255,0.1);
+      box-shadow: 0 0 20px rgba(0,217,255,0.4);
+    }
+    .opt.correct { background: rgba(16,185,129,0.2); border-color: #10b981; }
+    .opt.wrong { background: rgba(239,68,68,0.2); border-color: #ef4444; }
+    .opt.disabled { opacity: 0.6; pointer-events: none; }
+    .logo {
+      font-family: Orbitron, sans-serif;
+      font-weight: 800;
+      font-size: 2rem;
+      color: white;
+      text-shadow: 0 0 20px rgba(0,217,255,0.8);
+    }
+  </style>
+</head>
+<body>
+  <!-- Background canvas -->
+  <canvas id="asteroidsCanvas" class="fixed inset-0 z-0"></canvas>
+
+  <div class="relative z-10 min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="p-6 flex justify-center items-center">
+      <div class="flex items-center gap-4">
+        <h1 class="logo">AstroAware - Asteroid Quiz</h1>
+      </div>
+    </header>
+
+    <!-- Layout -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-8 p-8 max-w-7xl mx-auto w-full">
+      <!-- Controls -->
+      <aside class="card p-6 space-y-4">
+        <h2 class="text-xl font-bold text-nasa-glow mb-3">Controls</h2>
+
+        <label class="block text-sm opacity-80">Difficulty</label>
+        <select id="difficulty" class="w-full p-2 rounded bg-nasa-dark border border-white/10">
+          <option value="easy">Easy</option>
+          <option value="medium" selected>Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+
+        <label class="block text-sm opacity-80">Categories</label>
+        <div class="flex flex-wrap gap-3">
+          <label><input type="checkbox" value="asteroids" checked> Asteroids</label>
+          <label><input type="checkbox" value="space" checked> Space</label>
+          <label><input type="checkbox" value="planets" checked> Planets</label>
+          <label><input type="checkbox" value="math" checked> Math</label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm opacity-80">Questions</label>
+            <input id="count" type="number" min="5" max="50" value="10" class="w-full p-2 rounded bg-nasa-dark border border-white/10">
+          </div>
+          <div>
+            <label class="block text-sm opacity-80">Time/Q</label>
+            <input id="qtime" type="number" min="0" value="0" class="w-full p-2 rounded bg-nasa-dark border border-white/10">
+          </div>
+        </div>
+
+        <div class="flex gap-3">
+          <button id="startBtn" class="btn bg-nasa-red text-white shadow-neon">Start</button>
+          <button id="resetBtn" class="btn bg-white/10 text-white">Reset</button>
+        </div>
+      </aside>
+
+      <!-- Quiz Panel -->
+      <section class="lg:col-span-2 flex flex-col gap-6">
+        <div class="card p-5 flex justify-between items-center">
+          <div class="flex gap-6">
+            <div>Score: <span id="score">0</span></div>
+            <div>Streak: <span id="streak">0</span></div>
+            <div>Diff: <span id="hudDiff">—</span></div>
+          </div>
+          <div>Q <span id="qIndex">0</span>/<span id="qTotal">0</span></div>
+        </div>
+
+        <div id="questionCard" class="card p-8">
+          <div class="flex justify-between items-start">
+            <div>
+              <h2 id="qText" class="text-3xl font-bold">Press Start to begin your NASA mission quiz!</h2>
+              <div id="qMeta" class="mt-2 text-sm opacity-70">&nbsp;</div>
+            </div>
+            <div class="text-right text-sm opacity-70">
+              <div>Live NEOs: <span id="neoCount">—</span></div>
+              <div>Last: <span id="lastUpdated">—</span></div>
+            </div>
+          </div>
+
+          <div id="options" class="mt-8 grid sm:grid-cols-2 gap-4"></div>
+          <div id="explain" class="mt-6 text-sm hidden"></div>
+
+          <div class="flex justify-between mt-8">
+            <div class="flex gap-3">
+              <button id="prevBtn" class="btn bg-white/10" disabled>◀ Prev</button>
+              <button id="nextBtn" class="btn bg-white/10" disabled>Next ▶</button>
+            </div>
+            <div id="pager" class="flex gap-2"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Scripts -->
+  <script>
+    let questions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let streak = 0;
+
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const qText = document.getElementById('qText');
+    const optionsDiv = document.getElementById('options');
+    const scoreEl = document.getElementById('score');
+    const streakEl = document.getElementById('streak');
+    const qIndexEl = document.getElementById('qIndex');
+    const qTotalEl = document.getElementById('qTotal');
+
+    function generateQuestions(count=5) {
+      const sample = [
+        {q: "Which planet is known as the Red Planet?", opts:["Earth","Mars","Jupiter","Venus"], ans:1},
+        {q: "Largest asteroid in the belt?", opts:["Ceres","Vesta","Ida","Eros"], ans:0},
+        {q: "Speed of light?", opts:["300,000 km/s","150,000 km/s","1,000 km/s","3,000 km/s"], ans:0},
+        {q: "Which is a gas giant?", opts:["Mercury","Saturn","Mars","Venus"], ans:1},
+        {q: "5+7=?", opts:["10","12","13","11"], ans:1}
+      ];
+      return Array(count).fill(null).map(()=> sample[Math.floor(Math.random()*sample.length)]);
+    }
+
+    function renderQuestion() {
+      if(currentIndex >= questions.length){
+        qText.textContent = `Mission Complete! Final Score: ${score}/${questions.length}`;
+        optionsDiv.innerHTML = "";
+        return;
+      }
+      const q = questions[currentIndex];
+      qText.textContent = q.q;
+      optionsDiv.innerHTML = "";
+      q.opts.forEach((opt,i)=>{
+        const btn = document.createElement('button');
+        btn.textContent = opt;
+        btn.className = 'opt';
+        btn.onclick = ()=> selectAnswer(i);
+        optionsDiv.appendChild(btn);
+      });
+      qIndexEl.textContent = currentIndex+1;
+      qTotalEl.textContent = questions.length;
+    }
+
+    function selectAnswer(choice){
+      const q = questions[currentIndex];
+      const btns = optionsDiv.querySelectorAll('button');
+      btns.forEach((b,i)=>{
+        b.classList.add('disabled');
+        if(i===q.ans) b.classList.add('correct');
+        else if(i===choice) b.classList.add('wrong');
+      });
+      if(choice===q.ans){ score++; streak++; }
+      else { streak=0; }
+      scoreEl.textContent = score;
+      streakEl.textContent = streak;
+      setTimeout(()=>{ currentIndex++; renderQuestion(); },1000);
+    }
+
+    startBtn.addEventListener('click',()=>{
+      score=0; streak=0; currentIndex=0;
+      questions = generateQuestions(parseInt(document.getElementById('count').value));
+      scoreEl.textContent=0; streakEl.textContent=0;
+      renderQuestion();
+    });
+
+    resetBtn.addEventListener('click',()=>{
+      score=0; streak=0; currentIndex=0; questions=[];
+      qText.textContent = "Press Start to begin your NASA mission quiz!";
+      optionsDiv.innerHTML = "";
+      scoreEl.textContent=0; streakEl.textContent=0;
+      qIndexEl.textContent=0; qTotalEl.textContent=0;
+    });
+  </script>
+</body>
+</html>

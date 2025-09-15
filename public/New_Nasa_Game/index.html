@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AstroAware - Game</title>
+<style>
+  body { margin:0; overflow:hidden; background:black; font-family: "Orbitron", Arial, sans-serif; }
+  canvas { display:block; background: radial-gradient(circle at center, #000015, #000000); }
+  #titleBar { position:absolute; top:10px; width:100%; text-align:center; font-size:28px; font-weight:bold; color:#ffcc00; text-shadow:0 0 10px #ffaa00; z-index:10; }
+  #hud { position:absolute; top:50px; left:10px; color:#00ffff; font-size:18px; background: rgba(0,0,0,0.6); padding:10px 15px; border-radius:8px; border:1px solid #00ffff; z-index:10; }
+  #overlay { position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); display:flex; flex-direction:column; justify-content:center; align-items:center; z-index:20; color:white; }
+  .btn { padding:12px 24px; margin-top:20px; background:#1e90ff; border:none; color:white; font-size:20px; border-radius:8px; cursor:pointer; }
+  #factBox { position:absolute; bottom:30px; left:50%; transform:translateX(-50%); background:rgba(214, 214, 218, 0.85); padding:15px 20px; border-radius:10px; font-size:18px; max-width:500px; text-align:center; border:1px solid #00ffff; display:none; z-index:15; }
+
+  /* Mobile controls */
+  #controls { 
+    position:absolute; bottom:40px; width:100%; display:flex; justify-content:center; gap:40px; z-index:30;
+  }
+  .ctrl-btn {
+    width:80px; height:80px; background:rgba(30,144,255,0.85); border-radius:50%;
+    display:flex; justify-content:center; align-items:center; color:white; font-size:60px; user-select:none;
+    box-shadow:0 0 10px rgba(30,144,255,0.8);
+  }
+  /* By default hidden, shown only if touch is detected */
+  #controls { display:none; }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<div id="titleBar">AstroAware - Asterioid Game</div>
+<div id="hud">Score: <span id="score">0</span> | Lives: <span id="lives">3</span> | Wave: <span id="wave">1</span></div>
+<div id="overlay">
+  <h1>🚀 AstroAware - Game</h1>
+  <p>Defend Earth from incoming asteroids!<br>
+  Desktop: LEFT/RIGHT arrows + SPACE<br>
+  Mobile: On-screen buttons.</p>
+  <button class="btn" onclick="startGame()">Start Mission</button>
+</div>
+<div id="factBox"></div>
+
+<!-- Mobile Controls -->
+<div id="controls">
+  <div id="leftBtn" class="ctrl-btn">⬅️</div>
+  <div id="fireBtn" class="ctrl-btn">🔥</div>
+  <div id="rightBtn" class="ctrl-btn">➡️</div>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const scoreEl = document.getElementById("score");
+const livesEl = document.getElementById("lives");
+const waveEl = document.getElementById("wave");
+const factBox = document.getElementById("factBox");
+const overlay = document.getElementById("overlay");
+const controls = document.getElementById("controls");
+
+// Mobile control buttons
+const leftBtn = document.getElementById("leftBtn");
+const rightBtn = document.getElementById("rightBtn");
+const fireBtn = document.getElementById("fireBtn");
+
+// Show mobile controls only if device supports touch
+if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
+  controls.style.display = "flex";
+}
+
+let earth = null;
+let rockets = [];
+let asteroids = [];
+let explosions = [];
+let stars = [];
+let score = 0, lives = 3, wave = 1;
+let angle = -Math.PI/2;
+let gameRunning = false;
+
+// Facts for each asteroid hit
+const asteroidFacts = [
+  "🌍 The Chicxulub impact caused the dinosaur extinction 66 million years ago.",
+  "🛰 NASA tracks over 25,000 near-Earth asteroids.",
+  "☄️ Apophis (340m) will pass close to Earth in 2029.",
+  "💎 Some asteroids contain platinum, gold, and rare metals.",
+  "🪐 Ceres, the largest asteroid, is almost 940 km across!",
+  "🚀 NASA's DART mission changed an asteroid's orbit in 2022.",
+  "🌌 Asteroids are leftovers from the formation of our solar system."
+];
+
+// Fullscreen canvas
+function resizeCanvas(){
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  if(earth){
+    earth.x = canvas.width/2;
+    earth.y = canvas.height/2;
+  }
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+function initGameObjects(){
+  earth = { x: canvas.width/2, y: canvas.height/2, r: 60, rotation:0 };
+  stars = [];
+  for(let i=0;i<150;i++){
+    stars.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, r:Math.random()*2});
+  }
+}
+
+function showFact(){
+  const fact = asteroidFacts[Math.floor(Math.random()*asteroidFacts.length)];
+  factBox.textContent = fact;
+  factBox.style.display = "block";
+  setTimeout(()=>factBox.style.display="none",5000);
+}
+
+function startGame(){
+  overlay.style.display = "none";
+  score=0; lives=5; wave=1;
+  rockets=[]; asteroids=[]; explosions=[];
+  scoreEl.textContent = score;
+  livesEl.textContent = lives;
+  waveEl.textContent = wave;
+  initGameObjects();
+  gameRunning = true;
+  spawnWave();
+  gameLoop();
+}
+
+function spawnWave(){
+  for(let i=0;i<wave*3;i++){
+    const side = Math.floor(Math.random()*4);
+    let x,y;
+    if(side===0){ x=Math.random()*canvas.width; y=0; }
+    else if(side===1){ x=canvas.width; y=Math.random()*canvas.height; }
+    else if(side===2){ x=Math.random()*canvas.width; y=canvas.height; }
+    else { x=0; y=Math.random()*canvas.height; }
+    const dx = earth.x - x;
+    const dy = earth.y - y;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    const speed = 1 + Math.random()*0.5 + wave*0.2;
+    const rotation = Math.random()*Math.PI*2;
+    const rotSpeed = (Math.random()-0.5)*0.02;
+    asteroids.push({ x, y, radius:15+Math.random()*15, vx:(dx/dist)*speed, vy:(dy/dist)*speed, rotation, rotSpeed });
+  }
+}
+
+function fireRocket(){
+  rockets.push({ x: earth.x + Math.cos(angle)*earth.r, y: earth.y + Math.sin(angle)*earth.r, vx:Math.cos(angle)*7, vy:Math.sin(angle)*7, radius:5 });
+}
+
+// Desktop controls
+document.addEventListener("keydown", e=>{
+  if(e.code==="ArrowLeft") angle -= 0.3;
+  if(e.code==="ArrowRight") angle += 0.3;
+  if(e.code==="Space" && gameRunning) fireRocket();
+});
+
+// Mobile controls
+leftBtn.addEventListener("touchstart", ()=>{ angle -= 0.3; });
+rightBtn.addEventListener("touchstart", ()=>{ angle += 0.3; });
+fireBtn.addEventListener("touchstart", ()=>{ if(gameRunning) fireRocket(); });
+
+function drawAsteroid(a){
+  ctx.save();
+  ctx.translate(a.x,a.y);
+  ctx.rotate(a.rotation);
+  ctx.beginPath();
+  const spikes = 5 + Math.floor(Math.random()*3);
+  for(let i=0;i<spikes;i++){
+    const ang = (i/spikes)*Math.PI*2;
+    const rad = a.radius * (0.7 + Math.random()*0.3);
+    const x = Math.cos(ang)*rad;
+    const y = Math.sin(ang)*rad;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+  const grad = ctx.createRadialGradient(0,0,a.radius*0.3,0,0,a.radius);
+  grad.addColorStop(0,"#aaa");
+  grad.addColorStop(1,"#555");
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle="#333";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function gameLoop(){
+  if(!gameRunning) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle="white";
+  stars.forEach(s=>ctx.fillRect(s.x,s.y,s.r,s.r));
+
+  earth.rotation +=0.005;
+  const grad = ctx.createRadialGradient(earth.x,earth.y,20,earth.x,earth.y,earth.r);
+  grad.addColorStop(0,"#0044ff");
+  grad.addColorStop(1,"#001133");
+  ctx.beginPath();
+  ctx.arc(earth.x,earth.y,earth.r,0,Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle="#00ff00";
+  ctx.lineWidth=4;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(earth.x,earth.y);
+  ctx.lineTo(earth.x + Math.cos(angle)*70, earth.y + Math.sin(angle)*70);
+  ctx.strokeStyle="#ffff00";
+  ctx.lineWidth=3;
+  ctx.stroke();
+
+  for(let i=rockets.length-1;i>=0;i--){
+    const r = rockets[i];
+    r.x += r.vx; r.y += r.vy;
+    ctx.beginPath();
+    ctx.arc(r.x,r.y,r.radius,0,Math.PI*2);
+    ctx.fillStyle="red"; ctx.fill();
+    if(r.x<0||r.x>canvas.width||r.y<0||r.y>canvas.height) rockets.splice(i,1);
+  }
+
+  for(let i=asteroids.length-1;i>=0;i--){
+    const a = asteroids[i];
+    a.x += a.vx; a.y += a.vy;
+    a.rotation += a.rotSpeed;
+    drawAsteroid(a);
+
+    const dx=a.x-earth.x, dy=a.y-earth.y;
+    if(Math.sqrt(dx*dx+dy*dy)<a.radius+earth.r){
+      asteroids.splice(i,1);
+      lives--; livesEl.textContent=lives;
+      if(lives<=0) gameOver();
+    }
+
+    for(let j=rockets.length-1;j>=0;j--){
+      const r=rockets[j];
+      const rx=a.x-r.x, ry=a.y-r.y;
+      if(Math.sqrt(rx*rx+ry*ry)<a.radius+r.radius){
+        rockets.splice(j,1);
+        asteroids.splice(i,1);
+        explosions.push({x:a.x,y:a.y,r:0});
+        score++; scoreEl.textContent=score;
+        showFact();
+        break;
+      }
+    }
+  }
+
+  for(let i=explosions.length-1;i>=0;i--){
+    const e=explosions[i];
+    e.r+=2;
+    ctx.beginPath();
+    ctx.arc(e.x,e.y,e.r,0,Math.PI*2);
+    ctx.strokeStyle="orange"; ctx.lineWidth=2;
+    ctx.stroke();
+    if(e.r>40) explosions.splice(i,1);
+  }
+
+  if(asteroids.length===0){ wave++; waveEl.textContent=wave; spawnWave(); }
+
+  requestAnimationFrame(gameLoop);
+}
+
+function gameOver(){
+  gameRunning=false;
+  overlay.style.display="flex";
+  overlay.innerHTML = `
+    <h1>💥 Earth Destroyed!</h1>
+    <p>Final Score: ${score}</p>
+    <button class="btn" onclick="startGame()">Restart Mission</button>
+  `;
+}
+
+setInterval(()=>{ if(gameRunning) spawnWave(); }, 15000);
+
+</script>
+</body>
+</html>

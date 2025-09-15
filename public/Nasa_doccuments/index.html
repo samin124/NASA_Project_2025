@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AstroAware — Asteroid Gallery</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body {
+  margin: 0;
+  font-family: 'Orbitron', sans-serif;
+  background: radial-gradient(ellipse at top, #050d1a, #000000 80%);
+  color: #fff;
+  overflow: hidden;
+}
+
+/* Subtle starfield effect */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: url("https://www.transparenttextures.com/patterns/stardust.png");
+  opacity: 0.25;
+  z-index: 0;
+}
+
+header {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  z-index: 20;
+}
+header h1 {
+  font-size: 2rem;
+  letter-spacing: 2px;
+  color: #0B3D91;
+  text-shadow: 0 0 15px rgba(11,61,145,0.8), 0 0 30px rgba(255,255,255,0.2);
+}
+header p {
+  color: #bbb;
+  font-size: 1rem;
+  margin-top: 4px;
+}
+
+#slideshow {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.slide {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0; left: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  opacity: 0;
+  transition: all 1s ease;
+  padding: 80px 30px 40px; /* push down below header */
+  box-sizing: border-box;
+}
+.slide.active { left: 0; opacity: 1; z-index: 5; }
+.slide.prev { left: -100%; opacity: 0; }
+
+.media-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 10px;
+  justify-content: center;
+  align-items: stretch;
+  max-width: 1500px;
+  width: 100%;
+}
+
+.media-box {
+  background: rgba(10,15,35,0.85);
+  border-radius: 14px;
+  padding: 15px;
+  text-align: center;
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 0 25px rgba(11,61,145,0.7);
+  transition: transform 0.3s ease;
+  min-height: 650px;
+}
+
+.media-box:hover {
+  transform: scale(1.03);
+  box-shadow: 0 0 35px rgba(252,61,33,0.7);
+}
+
+.media-box video,
+.media-box img {
+  max-width: 100%;
+  border-radius: 10px;
+  border: 2px solid rgba(255,255,255,0.15);
+}
+
+.media-desc {
+  margin-top: 12px;
+}
+.media-desc h2 {
+  font-size: 1.1rem;
+  margin-bottom: 6px;
+  color: #FC3D21;
+  text-transform: uppercase;
+}
+.media-desc p {
+  font-size: 0.9rem;
+  color: #ccc;
+}
+
+.media-desc {
+  margin-top: 12px;
+  font-family: 'Roboto', sans-serif;  /* 👈 human-friendly font */
+}
+.media-desc h2 {
+  font-size: 1.1rem;
+  margin-bottom: 6px;
+  color: #FC3D21;
+  text-transform: uppercase;
+  font-family: 'Orbitron', sans-serif; /* keep Orbitron for titles */
+}
+.media-desc p {
+  font-size: 0.95rem;
+  color: #ccc;
+  line-height: 1.5;
+}
+
+
+/* Navigation arrows */
+.nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 2.2rem;
+  color: #fff;
+  background: rgba(11,61,145,0.6);
+  border: 2px solid rgba(255,255,255,0.2);
+  padding: 10px 16px;
+  border-radius: 50%;
+  cursor: pointer;
+  user-select: none;
+  transition: 0.3s;
+  z-index: 30;
+}
+.nav-arrow:hover {
+  background: #0B3D91;
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 0 20px rgba(252,61,33,0.6);
+}
+#prev { left: 30px; }
+#next { right: 30px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AstroAware - Cosmic Gallery</h1>
+  <p>Exploring Asteroids, Moons & Missions</p>
+</header>
+
+<div id="slideshow"></div>
+
+<div id="prev" class="nav-arrow">⬅</div>
+<div id="next" class="nav-arrow">➡</div>
+
+<script>
+const docs = [
+  [ // Slide 1: three videos
+    { 
+      title: "Asteroid Apocalypse: The Day Earth Changed Forever", 
+      desc: "Millions of years ago, a massive asteroid struck Earth, unleashing firestorms, tsunamis, and a global winter that wiped out the dinosaurs. The skies filled with ash, sunlight was blocked for months, and ecosystems collapsed. Nearly 75% of all life on Earth vanished in this single moment, reshaping evolution and paving the way for mammals — and eventually humans — to rise.", 
+      type: "video", 
+      src: "photos/0913.mp4" 
+    },
+    { 
+      title: "Could We Stop an Asteroid? Earth’s Real Defenders", 
+      desc: "Scientists and space agencies are developing defense strategies to protect our planet from cosmic threats. From early detection systems using powerful telescopes to spacecraft capable of redirecting or destroying incoming objects, humanity is preparing for the day we may need to act. These efforts represent not only technological progress but also the collective determination of Earth’s defenders.", 
+      type: "video", 
+      src: "photos/0913(1).mp4" 
+    },
+    { 
+      title: "Unlocking the Secrets of Meteorites", 
+      desc: "Meteorites are fragments of ancient space rocks that survived their fiery journey through Earth’s atmosphere. These cosmic messengers carry minerals, metals, and even organic compounds that reveal the history of our solar system’s birth. By studying their structures and chemical makeup, scientists are uncovering clues about how planets formed and how life itself might have originated.", 
+      type: "video", 
+      src: "photos/0913(2).mp4" 
+    }
+  ],
+  [ // Slide 2: three videos
+    { 
+      title: "Space Robots vs. Asteroids", 
+      desc: "Robotic missions like NASA’s OSIRIS-REx and Japan’s Hayabusa2 are boldly venturing into deep space, landing on asteroids, and bringing precious samples back to Earth. These missions allow scientists to examine untouched material from the dawn of the solar system, unlocking stories that have been preserved for billions of years. Every rock and dust grain returned is a time capsule from the cosmos.", 
+      type: "video", 
+      src: "photos/0913(3).mp4" 
+    },
+    { 
+      title: "If An Asteroid Strikes Earth Today", 
+      desc: "A modern-day asteroid strike would unleash unimaginable destruction. Massive fireballs would ignite global wildfires, shockwaves could flatten entire cities, and towering tsunamis would devastate coastlines. The long-term aftermath would plunge the planet into a climate collapse, threatening food supplies and global stability. Scientists warn that while rare, the consequences demand preparation and awareness.", 
+      type: "video", 
+      src: "photos/0913(4).mp4" 
+    },
+    { 
+      title: "Planetary Defense in Action", 
+      desc: "Protecting Earth from asteroid threats is not a task for one nation alone — it requires global unity. Around the world, space agencies, observatories, and scientists are sharing data, technology, and strategies to build a planetary defense network. With cooperation and innovation, humanity is working to ensure that the next cosmic threat becomes not a disaster, but a story of survival and resilience.", 
+      type: "video", 
+      src: "photos/0913(5).mp4" 
+    }
+  ]
+];
+
+
+const slideshow = document.getElementById("slideshow");
+let currentIndex = 0;
+
+// Generate slides
+docs.forEach((group, i) => {
+  const slide = document.createElement("div");
+  slide.className = "slide" + (i === 0 ? " active" : "");
+  slide.dataset.index = i;
+
+  const container = document.createElement("div");
+  container.className = "media-container";
+
+  group.forEach(doc => {
+    const box = document.createElement("div");
+    box.className = "media-box";
+    box.innerHTML = doc.type === "image"
+      ? `<img src="${doc.src}" alt="${doc.title}">`
+      : `<video src="${doc.src}" muted controls></video>`;
+    
+    const desc = document.createElement("div");
+    desc.className = "media-desc";
+    desc.innerHTML = `<h2>${doc.title}</h2><p>${doc.desc}</p>`;
+    box.appendChild(desc);
+    container.appendChild(box);
+  });
+
+  slide.appendChild(container);
+  slideshow.appendChild(slide);
+});
+
+function updateSlides(nextIndex) {
+  const slides = document.querySelectorAll(".slide");
+  slides.forEach(slide => {
+    slide.classList.remove("active", "prev");
+  });
+
+  const currentSlide = slides[currentIndex];
+  const nextSlide = slides[nextIndex];
+
+  currentSlide.classList.add("prev");
+  nextSlide.classList.add("active");
+  currentIndex = nextIndex;
+}
+
+document.getElementById("prev").onclick = () => {
+  const nextIndex = (currentIndex - 1 + docs.length) % docs.length;
+  updateSlides(nextIndex);
+};
+
+document.getElementById("next").onclick = () => {
+  const nextIndex = (currentIndex + 1) % docs.length;
+  updateSlides(nextIndex);
+};
+
+document.addEventListener("keydown", (e) => {
+  if(e.key === "ArrowLeft") document.getElementById("prev").click();
+  if(e.key === "ArrowRight") document.getElementById("next").click();
+});
+</script>
+
+</body>
+</html>

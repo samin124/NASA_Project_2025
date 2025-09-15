@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NASA Asteroid Viewer</title>
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    body { 
+      background: radial-gradient(circle at top, #0b0d17, #000); 
+      color: white; 
+      font-family: 'Inter', sans-serif; 
+    }
+
+    /* Gauge styling */
+    .gauge-wrapper {
+      position: relative;
+      width: 220px;
+      height: 120px;
+    }
+    .gauge {
+      width: 100%;
+      height: 100%;
+      border-radius: 220px 220px 0 0;
+      background: conic-gradient(
+        #22c55e 0 60deg,
+        #eab308 60deg 120deg,
+        #ef4444 120deg 180deg,
+        transparent 180deg
+      );
+      position: relative;
+      overflow: hidden;
+    }
+    .gauge::before {
+      content: "";
+      position: absolute;
+      bottom: -40px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 160px;
+      height: 160px;
+      background: #0b0d17;
+      border-radius: 50%;
+      z-index: 2;
+    }
+    .gauge-scale {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .tick {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      height: 10px;
+      background: white;
+      transform-origin: bottom center;
+      opacity: 0.4;
+    }
+    .needle {
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      width: 4px;
+      height: 100px;
+      background: #f43f5e;
+      border-radius: 2px;
+      transform-origin: bottom center;
+      z-index: 3;
+      transition: transform 0.8s ease-out;
+    }
+    .needle::after {
+      content: "";
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 18px;
+      height: 18px;
+      background: #1e293b;
+      border: 2px solid #64748b;
+      border-radius: 50%;
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="flex items-center justify-between p-4 border-b border-white/20 bg-black/60">
+    <h1 class="text-2xl md:text-3xl font-extrabold tracking-widest text-indigo-400">AstroAware - Impact Status</h1>
+    <div class="flex gap-2">
+      <input type="date" id="startDate" class="bg-slate-900 rounded px-2 py-1" />
+      <input type="date" id="endDate" class="bg-slate-900 rounded px-2 py-1" />
+      <button id="loadBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500">Load</button>
+    </div>
+    <span id="status" class="text-xs opacity-60"></span>
+  </header>
+
+  <!-- Main Layout -->
+  <div class="flex flex-1 overflow-hidden">
+    
+    <!-- Sidebar (asteroid names) -->
+    <aside class="w-64 bg-slate-900/80 border-r border-white/10 overflow-y-auto">
+      <h2 class="px-4 py-3 text-indigo-300 font-semibold border-b border-white/10 sticky top-0 bg-slate-900/90">Asteroids (Closest First)</h2>
+      <ul id="asteroidList" class="divide-y divide-white/5"></ul>
+    </aside>
+
+    <!-- Detail Panel -->
+    <main id="detailPanel" class="flex-1 p-6 overflow-y-auto">
+      <p class="opacity-60">🔭 Select an asteroid from the left panel to view details.</p>
+    </main>
+  </div>
+
+  <script>
+    const NASA_API_KEY = "XMu8tUgR4mdsrFjOtAdpjxbbgOSBCvb1SwoMokeH"; 
+    let neos = [];
+
+    const fmt = (n,d=0)=> (n==null||isNaN(n))?"—":Number(n).toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
+
+    function assessRisk(neo){
+      const dAvg=(neo.dMin+neo.dMax)/2, miss=neo.missKm, haz=neo.hazardous;let score=0;
+      if(dAvg>300)score+=40;else if(dAvg>100)score+=25;else if(dAvg>50)score+=15;else score+=5;
+      if(miss<500000)score+=40;else if(miss<2000000)score+=25;else if(miss<5000000)score+=10;
+      if(haz)score+=15;score=Math.min(100,score);
+      const deg=Math.round((score/100)*180);let label="Low";if(score>=70)label="High";else if(score>=35)label="Moderate";
+      return {deg,label};
+    }
+
+    function createGaugeTicks(container){
+      for(let i=0;i<=18;i++){
+        const tick=document.createElement("div");
+        tick.className="tick";
+        tick.style.transform=`translateX(-50%) rotate(${i*10}deg)`;
+        container.appendChild(tick);
+      }
+    }
+
+    function showAsteroidDetail(neo,idx){
+      const {deg,label}=assessRisk(neo);
+      const panel=document.getElementById("detailPanel");
+      panel.innerHTML=`
+        <h2 class="text-2xl font-bold text-indigo-400 mb-4">🌑 ${neo.name}</h2>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3 text-sm">
+              <div class="bg-slate-800/70 rounded-xl p-3">
+                <div class="opacity-60">Close Approach</div>
+                <div class="text-lg font-semibold">${neo.date}</div>
+              </div>
+              <div class="bg-slate-800/70 rounded-xl p-3">
+                <div class="opacity-60">Hazard</div>
+                <div>${neo.hazardous ? '<span class="text-red-400 font-semibold">Hazardous</span>' : '<span class="text-emerald-400 font-semibold">Safe</span>'}</div>
+              </div>
+              <div class="bg-slate-800/70 rounded-xl p-3">
+                <div class="opacity-60">Diameter Min (m)</div>
+                <div>${fmt(neo.dMin)}</div>
+              </div>
+              <div class="bg-slate-800/70 rounded-xl p-3">
+                <div class="opacity-60">Diameter Max (m)</div>
+                <div>${fmt(neo.dMax)}</div>
+              </div>
+              <div class="bg-slate-800/70 rounded-xl p-3">
+                <div class="opacity-60">Velocity (km/s)</div>
+                <div>${fmt(neo.velocity,2)}</div>
+              </div>
+              <div class="bg-slate-800/70 rounded-xl p-3">
+                <div class="opacity-60">Miss Distance (km)</div>
+                <div>${fmt(neo.missKm,0)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-center">
+            <div class="gauge-wrapper">
+              <div class="gauge"></div>
+              <div class="gauge-scale"></div>
+              <div class="needle" style="transform: translateX(-50%) rotate(${deg}deg)"></div>
+            </div>
+            <div class="mt-3 text-xl font-semibold">${label} Risk</div>
+          </div>
+        </div>
+
+        <div class="mt-6">
+          <h3 class="text-lg font-semibold mb-2">🌍 Impact Simulation</h3>
+          <p class="opacity-70 text-sm mb-2">Click anywhere on the map to simulate a hypothetical impact zone for ${neo.name}.</p>
+          <div id="map-${idx}" class="h-80 rounded-2xl overflow-hidden border border-white/10"></div>
+        </div>
+      `;
+
+      // Add ticks
+      createGaugeTicks(panel.querySelector(".gauge-scale"));
+
+      // Initialize map
+      const map=L.map(`map-${idx}`).setView([20,0],2);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(map);
+      const group=L.layerGroup().addTo(map);
+      map.on('click',e=>{
+        group.clearLayers();
+        L.marker(e.latlng).addTo(group).bindPopup("Impact").openPopup();
+        L.circle(e.latlng,{radius:50000,color:'#ef4444'}).addTo(group);
+        L.circle(e.latlng,{radius:150000,color:'#eab308'}).addTo(group);
+        L.circle(e.latlng,{radius:300000,color:'#22c55e'}).addTo(group);
+      });
+    }
+
+    function renderAsteroidList(){
+      const list=document.getElementById("asteroidList");
+      list.innerHTML="";
+      if(neos.length===0){ list.innerHTML="<li class='px-4 py-2 opacity-60'>No data</li>"; return; }
+      neos.sort((a,b)=>a.missKm-b.missKm);
+      neos.forEach((neo,idx)=>{
+        const li=document.createElement("li");
+        li.className="px-4 py-2 cursor-pointer hover:bg-slate-800/70";
+        li.textContent=neo.name;
+        li.addEventListener("click",()=>showAsteroidDetail(neo,idx));
+        list.appendChild(li);
+      });
+    }
+
+    async function loadNEO(){
+      const sd=document.getElementById('startDate').value, ed=document.getElementById('endDate').value;
+      if(!sd||!ed){ document.getElementById("status").textContent="Pick dates"; return; }
+      document.getElementById("status").textContent="Loading…";
+      try{
+        const res=await fetch(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${sd}&end_date=${ed}&api_key=${NASA_API_KEY}`);
+        if(!res.ok)throw new Error(res.status);
+        const data=await res.json();
+        const obj=data.near_earth_objects||{};
+        const rows=[];
+        Object.keys(obj).forEach(date=>{
+          (obj[date]||[]).forEach(item=>{
+            const close=(item.close_approach_data||[])[0]||{};
+            const est=item.estimated_diameter?.meters||{};
+            rows.push({
+              name:item.name,
+              date:(close.close_approach_date_full||close.close_approach_date||date),
+              dMin:Number(est.estimated_diameter_min)||0,
+              dMax:Number(est.estimated_diameter_max)||0,
+              velocity:Number(close.relative_velocity?.kilometers_per_second)||0,
+              missKm:Number(close.miss_distance?.kilometers)||0,
+              hazardous:!!item.is_potentially_hazardous_asteroid
+            });
+          })
+        });
+        neos=rows;
+        document.getElementById("status").textContent=`${rows.length} objects loaded`;
+        renderAsteroidList();
+      }catch(err){
+        document.getElementById("status").textContent="Failed to load NASA data";
+        console.error(err);
+      }
+    }
+
+    document.getElementById('loadBtn').addEventListener('click',loadNEO);
+
+    // default last 7 days
+    (function initDates(){
+      const today=new Date();
+      const end=today.toISOString().slice(0,10);
+      const start=new Date(today.getTime()-6*24*3600*1000).toISOString().slice(0,10);
+      document.getElementById('startDate').value=start;
+      document.getElementById('endDate').value=end;
+    })();
+  </script>
+</body>
+</html>

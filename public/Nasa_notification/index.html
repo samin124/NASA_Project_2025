@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Asteroid Alert System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+      overflow: hidden;
+      color: #fff;
+      font-family: 'Orbitron', sans-serif;
+    }
+    .stars {
+      width: 2px;
+      height: 2px;
+      background: white;
+      border-radius: 50%;
+      position: absolute;
+      animation: twinkle 2s infinite ease-in-out alternate;
+    }
+    @keyframes twinkle {
+      from { opacity: 0.2; }
+      to { opacity: 1; }
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen relative">
+
+  <!-- Stars Background -->
+  <div class="absolute inset-0 -z-10">
+    <div class="stars" style="top:20%; left:10%;"></div>
+    <div class="stars" style="top:40%; left:70%;"></div>
+    <div class="stars" style="top:80%; left:30%;"></div>
+    <div class="stars" style="top:60%; left:50%;"></div>
+    <div class="stars" style="top:10%; left:80%;"></div>
+  </div>
+
+  <!-- Header -->
+  <h1 class="text-4xl md:text-5xl font-bold text-cyan-400 mb-6 text-center drop-shadow-lg">
+    🚀 AstroAware - Asteroid Alert System
+  </h1>
+
+  <!-- Form Card -->
+  <div class="bg-black/40 backdrop-blur-md p-6 rounded-2xl shadow-lg border border-cyan-400 max-w-md w-full">
+    <form id="subscribeForm" class="flex flex-col gap-4">
+      <input 
+        type="email" 
+        id="email" 
+        placeholder="Enter your email" 
+        required
+        class="p-3 rounded-xl border border-cyan-300 bg-black/60 text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+      />
+      <button 
+        type="submit"
+        class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-2 px-4 rounded-xl shadow-md transition duration-300"
+      >
+        Subscribe
+      </button>
+    </form>
+
+    <div id="status" class="mt-4 text-center text-cyan-200 font-semibold"></div>
+  </div>
+
+  <!-- Script -->
+  <script>
+    document.getElementById("subscribeForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("email").value;
+
+      const res = await fetch("/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email })
+      });
+
+      const data = await res.json();
+      document.getElementById("status").innerText = data.message;
+    });
+  </script>
+</body>
+</html>
